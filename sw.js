@@ -1,4 +1,4 @@
-const CACHE='finora-shell-v2-1-release2';
+const CACHE='finora-shell-v2-2-release1';
 const SHELL=['./index.html','./style.css','./model.js','./app.js','./manifest.json','./icon-192.png','./icon-512.png'];
 self.addEventListener('install',event=>event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(SHELL.map(path=>new Request(path,{cache:'reload'}))))));
 self.addEventListener('activate',event=>event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('finora-shell-')&&k!==CACHE).map(k=>caches.delete(k))))));
