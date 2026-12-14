@@ -1,12 +1,10 @@
-const CACHE='finora-shell-v2-4-release1';
-const SHELL=['./index.html','./style.css','./model.js','./app.js','./manifest.json','./icon-192.png','./icon-512.png'];
-self.addEventListener('install',event=>event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(SHELL.map(path=>new Request(path,{cache:'reload'}))))));
-self.addEventListener('activate',event=>event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('finora-shell-')&&k!==CACHE).map(k=>caches.delete(k))))));
+const CACHE='finora-shell-v2-5-release1';
+const SHELL=['./index.html','./style.css?v=25','./model.js?v=25','./app.js?v=25','./manifest.json','./icon-192.png','./icon-512.png'];
+self.addEventListener('install',event=>event.waitUntil((async()=>{const c=await caches.open(CACHE);await c.addAll(SHELL.map(p=>new Request(p,{cache:'reload'})));await self.skipWaiting();})()));
+self.addEventListener('activate',event=>event.waitUntil((async()=>{await self.clients.claim();})()));
 self.addEventListener('fetch',event=>{
  const req=event.request,url=new URL(req.url);
- if(req.method!=='GET'||url.origin!==self.location.origin)return;
- if(req.mode==='navigate'&&url.href.startsWith(self.registration.scope)){
- event.respondWith(caches.open(CACHE).then(c=>c.match('./index.html')).then(r=>r||fetch(req)));return;
- }
- if(SHELL.some(p=>new URL(p,self.registration.scope).href===url.href))event.respondWith(caches.open(CACHE).then(c=>c.match(req)).then(r=>r||fetch(req)));
+ if(req.method!=='GET'||url.origin!==self.location.origin||!url.href.startsWith(self.registration.scope))return;
+ if(req.mode==='navigate') {event.respondWith((async()=>{try{const r=await fetch(req,{cache:'no-store'});if(r.ok)return r;}catch(e){}const c=await caches.open(CACHE);return (await c.match('./index.html'))||Response.error();})());return;}
+ if(SHELL.some(p=>new URL(p,self.registration.scope).href===url.href))event.respondWith((async()=>{const c=await caches.open(CACHE);return (await c.match(req))||fetch(req);})());
 });
