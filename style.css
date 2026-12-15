@@ -7,3 +7,5 @@ button.danger{color:#c84a45;border:1px solid currentColor}#opening-data{scroll-m
 .bank-purpose{white-space:pre-wrap;overflow-wrap:anywhere;font-size:.85rem} .period-card .line>*{min-width:0;overflow-wrap:anywhere} input[type=checkbox]{width:auto;min-width:0;margin-right:.5rem} details{overflow-wrap:anywhere}
 
 .inline-editor{border-top:1px solid var(--line);margin-top:12px;padding-top:12px}.chosen{outline:2px solid var(--accent)}.notice{padding:12px;border:1px solid var(--accent);border-radius:10px}html{overflow-anchor:none}
+
+.category-range{margin-bottom:12px}.category-dates{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.category-dates[hidden]{display:none}.weekly-hint{display:block;margin:4px 0 12px;color:var(--muted);font-size:12px}.fill.weekly-over{background:#c84a45}
