@@ -38,5 +38,12 @@ function parseBankCSV(text){
 function sortExpenses(expenses,mode='date',direction='new',category='all'){const date=e=>mode==='book'?e.bank?.book||e.date:mode==='value'?e.bank?.value||e.date:e.date;return expenses.filter(e=>category==='all'||e.categoryId===category).slice().sort((a,b)=>(direction==='old'?1:-1)*(date(a).localeCompare(date(b))||(a.time||'').localeCompare(b.time||'')));}
 function categoryWeeks(start,end){const weeks=[];let d=new Date(start+'T00:00:00Z');while(d.toISOString().slice(0,10)<=end){const a=d.toISOString().slice(0,10);let b=new Date(d);b.setUTCDate(b.getUTCDate()+6);weeks.push({start:a,end:b.toISOString().slice(0,10)>end?end:b.toISOString().slice(0,10)});d.setUTCDate(d.getUTCDate()+7);}return weeks;}
 function categorySpending(p,categories,start=p.start,end=p.end){const sums=new Map();for(const e of p.expenses){if(e.date>=start&&e.date<=end)sums.set(e.categoryId,(sums.get(e.categoryId)||0)+(e.type==='refund'?-e.amount:e.amount));}return categories.filter(c=>!c.archived||c.id in p.budgets||p.expenses.some(e=>e.categoryId===c.id)).map(c=>({name:c.name,budget:p.budgets[c.id]||0,spent:sums.get(c.id)||0}));}
-const api={startAt,endAt,contains,overlaps,validPeriod,categoryWeeks,categorySpending,openingEstimate,continuity,parseBankCSV,sortExpenses,editPeriod,nextPeriod,reconcile,migrate,totals,load,save,key,oldKey};if(typeof module!=='undefined')module.exports=api;else root.FinoraModel=api;
+function statisticsSummary(periods,categories){
+ const result={budget:0,spent:0,remaining:0,withdrawn:0,returned:0,closed:0,categories:[]};
+ const rows=new Map(categories.map(c=>[c.id,{name:c.name,spent:0,count:0}]));
+ for(const p of periods){const t=totals(p);result.budget+=t.budget;result.spent+=t.spent;result.withdrawn+=t.withdrawn;result.returned+=p.closing?.returned||0;if(p.closing)result.closed++;
+ for(const e of p.expenses){if(!rows.has(e.categoryId))rows.set(e.categoryId,{name:'Unbekannte Kategorie',spent:0,count:0});const row=rows.get(e.categoryId);row.spent+=e.type==='refund'?-e.amount:e.amount;row.count++;}}
+ result.remaining=result.budget-result.spent;result.categories=[...rows.values()];return result;
+}
+const api={statisticsSummary,startAt,endAt,contains,overlaps,validPeriod,categoryWeeks,categorySpending,openingEstimate,continuity,parseBankCSV,sortExpenses,editPeriod,nextPeriod,reconcile,migrate,totals,load,save,key,oldKey};if(typeof module!=='undefined')module.exports=api;else root.FinoraModel=api;
 })(globalThis);
