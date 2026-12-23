@@ -37,11 +37,26 @@ function parseBankCSV(text){
 }
 function sortExpenses(expenses,mode='date',direction='new',category='all'){const date=e=>mode==='book'?e.bank?.book||e.date:mode==='value'?e.bank?.value||e.date:e.date;return expenses.filter(e=>category==='all'||e.categoryId===category).slice().sort((a,b)=>(direction==='old'?1:-1)*(date(a).localeCompare(date(b))||(a.time||'').localeCompare(b.time||'')));}
 function categoryWeeks(start,end){const weeks=[];let d=new Date(start+'T00:00:00Z');while(d.toISOString().slice(0,10)<=end){const a=d.toISOString().slice(0,10);let b=new Date(d);b.setUTCDate(b.getUTCDate()+6);weeks.push({start:a,end:b.toISOString().slice(0,10)>end?end:b.toISOString().slice(0,10)});d.setUTCDate(d.getUTCDate()+7);}return weeks;}
+function validAllocationRules(rules,categories){
+ if(!rules||typeof rules!=='object'||Array.isArray(rules))return false;
+ const ids=new Set(categories.map(c=>c.id));
+ for(const [id,source] of Object.entries(rules)){if(!ids.has(id)||!ids.has(source)||id===source)return false;const seen=new Set([id]);let next=source;while(next){if(seen.has(next))return false;seen.add(next);next=Object.hasOwn(rules,next)?rules[next]:null;}}
+ return true;
+}
 function categorySpending(p,categories,start=p.start,end=p.end){
  const actual=new Map(),funded=new Map(),foreign=new Map(),covered=new Map();
  const add=(m,k,n)=>m.set(k,(m.get(k)||0)+n);
  for(const e of p.expenses){if(e.date<start||e.date>end)continue;const n=e.type==='refund'?-e.amount:e.amount,source=e.budgetCategoryId||e.categoryId;add(actual,e.categoryId,n);add(funded,source,n);if(source!==e.categoryId){if(!foreign.has(source))foreign.set(source,new Map());if(!covered.has(e.categoryId))covered.set(e.categoryId,new Map());add(foreign.get(source),e.categoryId,n);add(covered.get(e.categoryId),source,n);}}
- return categories.filter(c=>!c.archived||c.id in p.budgets||actual.has(c.id)||funded.has(c.id)).map(c=>({id:c.id,name:c.name,budget:p.budgets[c.id]||0,spent:actual.get(c.id)||0,funded:funded.get(c.id)||0,foreign:[...(foreign.get(c.id)||[])],covered:[...(covered.get(c.id)||[])]}));
+ const auto=new Map(),uncovered=new Map(),rules=p.autoAllocation||{};
+ if(validAllocationRules(rules,categories)){
+ const base=new Map(funded);
+ for(const c of categories){const id=c.id,source=Object.hasOwn(rules,id)?rules[id]:null,budget=p.budgets[id]||0;if(!source||!budget)continue;
+ const own=(base.get(id)||0)-[...(foreign.get(id)||[])].reduce((n,x)=>n+x[1],0);
+ const need=Math.max(0,own-budget),available=Math.max(0,(p.budgets[source]||0)-Math.max(0,funded.get(source)||0));const amount=Math.min(need,available);
+ uncovered.set(id,need-amount);if(!amount)continue;auto.set(id,amount);add(funded,id,-amount);add(funded,source,amount);
+ if(!foreign.has(source))foreign.set(source,new Map());if(!covered.has(id))covered.set(id,new Map());add(foreign.get(source),id,amount);add(covered.get(id),source,amount);
+ }}
+ return categories.filter(c=>!c.archived||c.id in p.budgets||actual.has(c.id)||funded.has(c.id)||Object.hasOwn(rules,c.id)).map(c=>({id:c.id,name:c.name,budget:p.budgets[c.id]||0,spent:actual.get(c.id)||0,funded:funded.get(c.id)||0,foreign:[...(foreign.get(c.id)||[])],covered:[...(covered.get(c.id)||[])],auto:auto.get(c.id)||0,uncovered:uncovered.get(c.id)||0}));
 }
 function statisticsSummary(periods,categories){
  const result={budget:0,spent:0,remaining:0,withdrawn:0,returned:0,closed:0,categories:[]};
@@ -50,5 +65,5 @@ function statisticsSummary(periods,categories){
  for(const e of p.expenses){if(!rows.has(e.categoryId))rows.set(e.categoryId,{name:'Unbekannte Kategorie',spent:0,count:0});const row=rows.get(e.categoryId);row.spent+=e.type==='refund'?-e.amount:e.amount;row.count++;}}
  result.remaining=result.budget-result.spent;result.categories=[...rows.values()];return result;
 }
-const api={statisticsSummary,startAt,endAt,contains,overlaps,validPeriod,categoryWeeks,categorySpending,openingEstimate,continuity,parseBankCSV,sortExpenses,editPeriod,nextPeriod,reconcile,migrate,totals,load,save,key,oldKey};if(typeof module!=='undefined')module.exports=api;else root.FinoraModel=api;
+const api={validAllocationRules,statisticsSummary,startAt,endAt,contains,overlaps,validPeriod,categoryWeeks,categorySpending,openingEstimate,continuity,parseBankCSV,sortExpenses,editPeriod,nextPeriod,reconcile,migrate,totals,load,save,key,oldKey};if(typeof module!=='undefined')module.exports=api;else root.FinoraModel=api;
 })(globalThis);
