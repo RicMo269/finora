@@ -37,7 +37,12 @@ function parseBankCSV(text){
 }
 function sortExpenses(expenses,mode='date',direction='new',category='all'){const date=e=>mode==='book'?e.bank?.book||e.date:mode==='value'?e.bank?.value||e.date:e.date;return expenses.filter(e=>category==='all'||e.categoryId===category).slice().sort((a,b)=>(direction==='old'?1:-1)*(date(a).localeCompare(date(b))||(a.time||'').localeCompare(b.time||'')));}
 function categoryWeeks(start,end){const weeks=[];let d=new Date(start+'T00:00:00Z');while(d.toISOString().slice(0,10)<=end){const a=d.toISOString().slice(0,10);let b=new Date(d);b.setUTCDate(b.getUTCDate()+6);weeks.push({start:a,end:b.toISOString().slice(0,10)>end?end:b.toISOString().slice(0,10)});d.setUTCDate(d.getUTCDate()+7);}return weeks;}
-function categorySpending(p,categories,start=p.start,end=p.end){const sums=new Map();for(const e of p.expenses){if(e.date>=start&&e.date<=end)sums.set(e.categoryId,(sums.get(e.categoryId)||0)+(e.type==='refund'?-e.amount:e.amount));}return categories.filter(c=>!c.archived||c.id in p.budgets||p.expenses.some(e=>e.categoryId===c.id)).map(c=>({name:c.name,budget:p.budgets[c.id]||0,spent:sums.get(c.id)||0}));}
+function categorySpending(p,categories,start=p.start,end=p.end){
+ const actual=new Map(),funded=new Map(),foreign=new Map(),covered=new Map();
+ const add=(m,k,n)=>m.set(k,(m.get(k)||0)+n);
+ for(const e of p.expenses){if(e.date<start||e.date>end)continue;const n=e.type==='refund'?-e.amount:e.amount,source=e.budgetCategoryId||e.categoryId;add(actual,e.categoryId,n);add(funded,source,n);if(source!==e.categoryId){if(!foreign.has(source))foreign.set(source,new Map());if(!covered.has(e.categoryId))covered.set(e.categoryId,new Map());add(foreign.get(source),e.categoryId,n);add(covered.get(e.categoryId),source,n);}}
+ return categories.filter(c=>!c.archived||c.id in p.budgets||actual.has(c.id)||funded.has(c.id)).map(c=>({id:c.id,name:c.name,budget:p.budgets[c.id]||0,spent:actual.get(c.id)||0,funded:funded.get(c.id)||0,foreign:[...(foreign.get(c.id)||[])],covered:[...(covered.get(c.id)||[])]}));
+}
 function statisticsSummary(periods,categories){
  const result={budget:0,spent:0,remaining:0,withdrawn:0,returned:0,closed:0,categories:[]};
  const rows=new Map(categories.map(c=>[c.id,{name:c.name,spent:0,count:0}]));
