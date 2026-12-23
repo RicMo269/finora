@@ -1,5 +1,5 @@
-const CACHE='finora-shell-v4-0-release1';
-const SHELL=['./index.html','./style.css?v=40','./model.js?v=40','./app.js?v=40','./manifest.json','./icon-192.png','./icon-512.png'];
+const CACHE='finora-shell-v4-1-release1';
+const SHELL=['./index.html','./style.css?v=41','./model.js?v=41','./app.js?v=41','./manifest.json','./icon-192.png','./icon-512.png'];
 self.addEventListener('install',event=>event.waitUntil((async()=>{const c=await caches.open(CACHE);await c.addAll(SHELL.map(p=>new Request(p,{cache:'reload'})));await self.skipWaiting();})()));
 self.addEventListener('activate',event=>event.waitUntil((async()=>{await self.clients.claim();})()));
 self.addEventListener('fetch',event=>{
